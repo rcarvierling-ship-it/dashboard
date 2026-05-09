@@ -256,6 +256,7 @@ async function run(raw){
     case 'clocks':cmdClocks();break;
     case 'whoami':cmdWhoami();break;
     case 'ls':cmdLs();break;
+    case 'dashboard':cmdDashboard();break;
     case 'date':append(`<span class="bright">${new Date().toString()}</span>`);break;
     case 'echo':append(`<span class="bright">${escH(args.join(' '))}</span>`);break;
     default:append(`<span class="err">command not found: ${escH(c)} — try <span style="color:#fff">help</span> or <span style="color:#fff">/help</span></span>`);
@@ -301,10 +302,592 @@ function cmdHelp(){
   row('/whoami','system user info');
   row('/clear','clear terminal, restore clock');
   row('/date','current date and time');
+  row('/dashboard','open full all-in-one dashboard view');
+}
+
+function cmdDashboard(){
+  // remove any existing dashboard panel
+  const existing=document.getElementById('dash-panel');
+  if(existing){existing.remove();append('<span class="dim">dashboard closed</span>');return;}
+
+  const d=document.createElement('div');
+  d.id='dash-panel';
+  d.style.cssText='margin:6px 0;font-family:"JetBrains Mono",monospace;font-size:12px;';
+  d.innerHTML=`
+<style>
+.db{background:#0d1117;border:1px solid #1a6630;color:#3ddc64;font-family:"JetBrains Mono",monospace;font-size:12px}
+.db-top{display:flex;justify-content:space-between;align-items:baseline;padding:8px 12px;border-bottom:1px solid #1a2e1a}
+.db-logo{font-size:11px;color:#2aaa4a;letter-spacing:.06em}
+.db-topright{display:flex;gap:16px;font-size:11px;color:#2aaa4a}
+.db-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:#1a2e1a}
+.db-wide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:#1a2e1a}
+.db-cell{background:#0d1117;padding:10px 12px}
+.db-ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;padding-bottom:5px;border-bottom:1px solid #1a2e1a}
+.db-label{font-size:10px;color:#2aaa4a;letter-spacing:.08em;text-transform:uppercase}
+.db-tag{font-size:10px;color:#1a6630}
+.db-row{display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px solid #1a2e1a;font-size:11px}
+.db-row:last-child{border-bottom:none}
+.db-rl{color:#2aaa4a}
+.db-rv{color:#fff;font-variant-numeric:tabular-nums}
+.db-rg{color:#3ddc64}
+.db-rr{color:#ff6b6b}
+.db-ra{color:#ffd166}
+.db-rb{color:#7dd3fc}
+.db-stat4{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:7px}
+.db-stat2{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.db-stat{background:#111a12;border:1px solid #1a2e1a;padding:6px 8px}
+.db-stat .sv{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;color:#fff}
+.db-stat .sl{font-size:10px;color:#1a6630;margin-top:1px}
+.db-inp{background:#111a12;border:1px solid #1a2e1a;color:#3ddc64;font-family:"JetBrains Mono",monospace;font-size:11px;padding:4px 7px;outline:none}
+.db-inp:focus{border-color:#2aaa4a}
+.db-inp::placeholder{color:#1a6630}
+.db-btn{background:transparent;border:1px solid #1a2e1a;color:#2aaa4a;font-family:"JetBrains Mono",monospace;font-size:11px;padding:4px 9px;cursor:pointer}
+.db-btn:hover{border-color:#3ddc64;color:#3ddc64}
+.db-btn.on{background:#111a12;border-color:#2aaa4a;color:#3ddc64}
+.db-tab{display:flex;gap:0;margin-bottom:7px}
+.db-tab .db-btn{border-right:none;font-size:10px;padding:3px 8px}
+.db-tab .db-btn:last-child{border-right:1px solid #1a2e1a}
+.db-irow{display:flex;gap:4px;margin-top:5px}
+.db-irow .db-inp{flex:1}
+.db-irow select.db-inp{flex:none;width:auto}
+.db-bar{height:2px;background:#1a2e1a;margin-top:3px}
+.db-bar-fill{height:100%;transition:width .4s}
+.db-brow{display:flex;align-items:center;gap:6px;padding:2px 0;font-size:11px}
+.db-blbl{color:#2aaa4a;width:68px;flex-shrink:0;font-size:10px}
+.db-btrack{flex:1;height:2px;background:#1a2e1a}
+.db-bval{color:#fff;font-size:10px;min-width:55px;text-align:right}
+.db-fc{display:flex;gap:3px;overflow-x:auto;padding:3px 0;margin-top:5px}
+.db-fci{border:1px solid #1a2e1a;padding:3px 6px;text-align:center;flex-shrink:0;font-size:10px;background:#111a12}
+.db-goal{display:flex;align-items:center;gap:6px;padding:3px 0;font-size:11px;cursor:pointer;border-bottom:1px solid #1a2e1a}
+.db-goal:last-child{border-bottom:none}
+.db-goal input{accent-color:#3ddc64;width:11px;height:11px;cursor:pointer;flex-shrink:0}
+.db-goal.done{text-decoration:line-through;color:#1a6630}
+.db-hm{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:4px}
+.db-hmc{aspect-ratio:1}
+.db-logrow{display:flex;justify-content:space-between;font-size:11px;padding:2px 0;border-bottom:1px solid #1a2e1a}
+.db-logrow:last-child{border-bottom:none}
+.db-ts{color:#1a6630;font-size:10px}
+.db-bdgl{color:#3ddc64;border:1px solid #1a6630;padding:0 3px;font-size:10px}
+.db-bdgs{color:#ff6b6b;border:1px solid #3d1a1a;padding:0 3px;font-size:10px}
+.db-pbar{height:2px;background:#1a2e1a;margin:6px 0}
+.db-pbar-fill{height:100%;background:#ffd166;transition:width 1s linear}
+.db-note{background:#111a12;border:1px solid #1a2e1a;color:#3ddc64;font-family:"JetBrains Mono",monospace;font-size:11px;padding:7px;width:100%;resize:none;outline:none;line-height:1.6}
+.db-note:focus{border-color:#2aaa4a}
+.db-sep{grid-column:1/-1;background:#0d1117;padding:4px 12px;border-top:1px solid #1a2e1a;border-bottom:1px solid #1a2e1a;font-size:10px;color:#1a6630;letter-spacing:.1em;text-transform:uppercase}
+.db-yt-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:5px}
+.db-yt-card{border:1px solid #1a2e1a;cursor:pointer;background:#111a12}
+.db-yt-card:hover{border-color:#2aaa4a}
+.db-yt-card img{width:100%;aspect-ratio:16/9;display:block;object-fit:cover;filter:brightness(.8) saturate(.7) hue-rotate(80deg)}
+.db-yt-title{font-size:10px;color:#2aaa4a;padding:3px 5px;line-height:1.3}
+.db-yt-player{border:1px solid #1a2e1a;margin-bottom:5px}
+.db-yt-player iframe{width:100%;aspect-ratio:16/9;display:block;border:none}
+.db-score-bar{height:2px;background:#1a2e1a;margin-top:4px;flex:1}
+.db-score-fill{height:100%;background:#ffd166;transition:width .5s}
+.db-proj{display:flex;align-items:center;gap:5px;padding:2px 0;font-size:11px}
+.db-proj-n{color:#2aaa4a;width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0;font-size:10px}
+.db-proj-b{flex:1;height:2px;background:#1a2e1a}
+.db-proj-bfill{height:100%;background:#7dd3fc}
+.db-proj-v{color:#1a6630;font-size:10px;min-width:26px;text-align:right}
+</style>
+<div class="db">
+  <div class="db-top">
+    <span class="db-logo">dashboard — reese / louisville</span>
+    <div class="db-topright">
+      <span id="db-score-hdr" style="color:#ffd166">score —</span>
+      <span id="db-date-hdr"></span>
+      <span id="db-time-hdr"></span>
+      <button class="db-btn" onclick="document.getElementById('dash-panel').remove();document.querySelector('#output .lb:last-child')&&void 0;" style="font-size:10px;padding:2px 7px">✕ close</button>
+    </div>
+  </div>
+
+  <div class="db-grid">
+    <!-- WEATHER -->
+    <div class="db-cell">
+      <div class="db-ph"><span class="db-label">weather</span>
+        <div style="display:flex;gap:3px">
+          <input id="db-w-in" class="db-inp" placeholder="city..." style="width:90px" />
+          <button class="db-btn" onclick="dbFetchWeather()">go</button>
+        </div>
+      </div>
+      <div id="db-w-out"><span class="db-tag">loading...</span></div>
+    </div>
+    <!-- MARKETS -->
+    <div class="db-cell">
+      <div class="db-ph"><span class="db-label">markets</span><span id="db-mkt-tag" class="db-tag db-rr">closed</span></div>
+      <div id="db-tickers"></div>
+      <div style="margin-top:6px;border-top:1px solid #1a2e1a;padding-top:4px">
+        <div id="db-sess-text" style="font-size:11px;color:#2aaa4a;margin-bottom:3px"></div>
+        <div class="db-bar"><div id="db-sess-bar" class="db-bar-fill" style="width:0%;background:#3ddc64"></div></div>
+      </div>
+    </div>
+    <!-- CLOCKS + SCORE -->
+    <div class="db-cell">
+      <div class="db-ph"><span class="db-label">clocks</span></div>
+      <div id="db-clocks"></div>
+      <div style="margin-top:6px;border-top:1px solid #1a2e1a;padding-top:5px">
+        <div class="db-ph" style="border:none;padding-bottom:2px;margin-bottom:3px"><span class="db-label">day score</span></div>
+        <div style="display:flex;align-items:baseline;gap:8px">
+          <span id="db-score-num" style="font-size:22px;font-weight:700;color:#ffd166;font-variant-numeric:tabular-nums">0</span>
+          <span style="color:#1a6630;font-size:11px">/ 100</span>
+        </div>
+        <div id="db-score-lbl" style="font-size:10px;color:#1a6630;margin-top:1px">initializing</div>
+        <div style="display:flex;align-items:center;gap:5px;margin-top:3px">
+          <div class="db-score-bar"><div id="db-score-fill" class="db-score-fill" style="width:0%"></div></div>
+          <span id="db-score-pct" style="font-size:10px;color:#1a6630">0%</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="db-sep">markets &amp; trading</div>
+
+  <div style="display:grid;grid-template-columns:2fr 1fr;gap:1px;background:#1a2e1a">
+    <!-- TRADING -->
+    <div class="db-cell">
+      <div class="db-ph">
+        <span class="db-label">trading</span>
+        <div class="db-tab">
+          <button class="db-btn on" id="db-tt-pnl" onclick="dbSetTT('pnl')">p&amp;l</button>
+          <button class="db-btn" id="db-tt-log" onclick="dbSetTT('log')">log</button>
+          <button class="db-btn" id="db-tt-stats" onclick="dbSetTT('stats')">stats</button>
+        </div>
+      </div>
+      <div id="db-tp-pnl">
+        <div class="db-stat4">
+          <div class="db-stat"><div class="sv" id="db-t-today">$0</div><div class="sl">today</div></div>
+          <div class="db-stat"><div class="sv" id="db-t-week">$0</div><div class="sl">week</div></div>
+          <div class="db-stat"><div class="sv" id="db-t-wr">0%</div><div class="sl">win rate</div></div>
+          <div class="db-stat"><div class="sv db-rr" id="db-t-dd">$0</div><div class="sl">drawdown</div></div>
+        </div>
+        <div class="db-irow">
+          <input id="db-ti-inst" class="db-inp" placeholder="ES / NQ / MES / MNQ" />
+          <select id="db-ti-dir" class="db-inp" style="width:80px;flex:none"><option value="long">long</option><option value="short">short</option></select>
+          <input id="db-ti-pnl" type="number" class="db-inp" placeholder="P&amp;L" style="width:70px;flex:none" />
+          <button class="db-btn" onclick="dbLogTrade()">log</button>
+        </div>
+        <div id="db-trade-list" style="margin-top:5px;max-height:80px;overflow-y:auto"></div>
+      </div>
+      <div id="db-tp-log" style="display:none">
+        <div style="font-size:10px;color:#1a6630;margin-bottom:4px">weekly p&l by day</div>
+        <div id="db-pnl-bars" style="font-size:11px"></div>
+      </div>
+      <div id="db-tp-stats" style="display:none">
+        <div class="db-stat4" style="margin-bottom:5px">
+          <div class="db-stat"><div class="sv db-rg" id="db-t-avgw">$0</div><div class="sl">avg win</div></div>
+          <div class="db-stat"><div class="sv db-rr" id="db-t-avgl">$0</div><div class="sl">avg loss</div></div>
+          <div class="db-stat"><div class="sv" id="db-t-rr">—</div><div class="sl">r:r</div></div>
+          <div class="db-stat"><div class="sv" id="db-t-tot">0</div><div class="sl">trades</div></div>
+        </div>
+        <div id="db-dow-bars" style="font-size:11px"></div>
+        <div id="db-inst-split" style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px"></div>
+      </div>
+    </div>
+    <!-- GOALS -->
+    <div class="db-cell">
+      <div class="db-ph"><span class="db-label">daily goals</span><span id="db-goals-prog" style="font-size:10px;color:#ffd166">0/0</span></div>
+      <div id="db-goals-list" style="max-height:180px;overflow-y:auto"></div>
+      <div class="db-irow" style="margin-top:5px">
+        <input id="db-new-goal" class="db-inp" placeholder="add goal..." style="font-size:10px" />
+        <button class="db-btn" onclick="dbAddGoal()">+</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="db-sep">health &amp; fitness</div>
+
+  <div class="db-grid">
+    <!-- GYM -->
+    <div class="db-cell">
+      <div class="db-ph">
+        <span class="db-label">gym</span>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span id="db-streak" style="font-size:10px;color:#ffd166">streak 0</span>
+          <div class="db-tab">
+            <button class="db-btn on" id="db-gt-log" onclick="dbSetGT('log')">log</button>
+            <button class="db-btn" id="db-gt-heat" onclick="dbSetGT('heat')">heat</button>
+          </div>
+        </div>
+      </div>
+      <div id="db-gp-log">
+        <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:3px;margin-bottom:4px">
+          <input id="db-g-ex" class="db-inp" placeholder="exercise" style="font-size:10px" />
+          <input id="db-g-sets" type="number" class="db-inp" placeholder="sets" style="font-size:10px" />
+          <input id="db-g-reps" type="number" class="db-inp" placeholder="reps" style="font-size:10px" />
+          <input id="db-g-wt" type="number" class="db-inp" placeholder="lbs" style="font-size:10px" />
+          <button class="db-btn" onclick="dbLogEx()" style="padding:4px 6px">+</button>
+        </div>
+        <div id="db-gym-today" style="max-height:60px;overflow-y:auto;margin-bottom:4px"></div>
+        <div style="font-size:10px;color:#1a6630;margin-bottom:3px">weekly volume</div>
+        <div id="db-gym-bars" style="font-size:11px"></div>
+      </div>
+      <div id="db-gp-heat" style="display:none">
+        <div style="font-size:10px;color:#1a6630;margin-bottom:3px">28-day heatmap</div>
+        <div class="db-hm" id="db-gym-heat"></div>
+      </div>
+    </div>
+    <!-- MACROS -->
+    <div class="db-cell">
+      <div class="db-ph"><span class="db-label">macros</span><span id="db-cal-hdr" style="font-size:10px;color:#ffd166">0 / 2500 kcal</span></div>
+      <div id="db-macro-bars" style="margin-bottom:5px"></div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr) auto;gap:3px;margin-bottom:5px">
+        <input id="db-m-cal" type="number" class="db-inp" placeholder="kcal" style="font-size:10px" />
+        <input id="db-m-p" type="number" class="db-inp" placeholder="pro" style="font-size:10px" />
+        <input id="db-m-c" type="number" class="db-inp" placeholder="carb" style="font-size:10px" />
+        <input id="db-m-f" type="number" class="db-inp" placeholder="fat" style="font-size:10px" />
+        <button class="db-btn" onclick="dbLogMacro()" style="padding:4px 6px">+</button>
+      </div>
+      <div style="font-size:10px;color:#1a6630;margin-bottom:3px">7-day calories</div>
+      <div id="db-cal-bars" style="font-size:11px"></div>
+    </div>
+    <!-- FOCUS -->
+    <div class="db-cell">
+      <div class="db-ph"><span class="db-label">focus</span><span id="db-pomo-hdr" style="font-size:10px;color:#ffd166">0 sessions</span></div>
+      <div id="db-pomo-display" style="font-size:32px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;line-height:1">25:00</div>
+      <div id="db-pomo-mode" style="font-size:10px;color:#1a6630;margin-top:2px;letter-spacing:.06em">focus</div>
+      <div class="db-pbar"><div id="db-pomo-fill" class="db-pbar-fill" style="width:0%"></div></div>
+      <div style="display:flex;gap:4px;margin-bottom:6px">
+        <button id="db-pomo-btn" class="db-btn" onclick="dbTogglePomo()">start</button>
+        <button class="db-btn" onclick="dbResetPomo()">reset</button>
+        <select id="db-pomo-dur" class="db-inp" onchange="dbUpdatePomoTime()" style="font-size:10px;flex:1">
+          <option value="25">25 min</option><option value="50">50 min</option><option value="5">5 min break</option>
+        </select>
+      </div>
+      <div style="border-top:1px solid #1a2e1a;padding-top:5px">
+        <div style="font-size:10px;color:#1a6630;margin-bottom:3px">project time</div>
+        <div id="db-proj-bars" style="margin-bottom:4px"></div>
+        <div style="display:flex;gap:3px">
+          <select id="db-proj-sel" class="db-inp" style="flex:1;font-size:10px">
+            <option>TRADEX</option><option>DeepDive</option><option>PAR Golf</option><option>Trading Infra</option><option>Other</option>
+          </select>
+          <input id="db-proj-hrs" type="number" class="db-inp" placeholder="hrs" style="width:42px;font-size:10px" step="0.5" />
+          <button class="db-btn" onclick="dbLogProj()" style="padding:4px 7px">log</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="db-sep">content &amp; notes</div>
+
+  <div style="display:grid;grid-template-columns:2fr 1fr;gap:1px;background:#1a2e1a">
+    <!-- YOUTUBE -->
+    <div class="db-cell">
+      <div class="db-ph"><span class="db-label">youtube</span></div>
+      <div id="db-yt-player" class="db-yt-player" style="display:none"><iframe id="db-yt-iframe" src="" allowfullscreen allow="autoplay;encrypted-media"></iframe></div>
+      <div style="display:flex;gap:4px;margin-bottom:4px">
+        <input id="db-yt-in" class="db-inp" placeholder="search..." style="flex:1" onkeydown="if(event.key==='Enter')dbYtSearch()" />
+        <button class="db-btn" onclick="dbYtSearch()">search</button>
+        <button id="db-yt-close" class="db-btn" onclick="dbCloseYt()" style="display:none">close</button>
+      </div>
+      <div id="db-yt-results" class="db-yt-grid"></div>
+      <div id="db-yt-hint" style="font-size:11px;color:#1a6630;padding:6px 0">search above to browse videos</div>
+    </div>
+    <!-- NOTES -->
+    <div class="db-cell">
+      <div class="db-ph">
+        <span class="db-label">notes</span>
+        <button class="db-btn" onclick="dbClearNotes()" style="font-size:10px;padding:2px 6px">clear</button>
+      </div>
+      <textarea id="db-notes-ta" class="db-note" rows="5" placeholder="trade ideas, dev thoughts, anything..."></textarea>
+      <div id="db-notes-ts" style="font-size:10px;color:#1a6630;margin-top:2px">auto-saved</div>
+      <div style="border-top:1px solid #1a2e1a;margin-top:6px;padding-top:5px">
+        <div style="font-size:10px;color:#1a6630;margin-bottom:4px">productivity</div>
+        <div class="db-stat2">
+          <div class="db-stat"><div class="sv db-rb" id="db-pa-goals">0%</div><div class="sl">goals hit</div></div>
+          <div class="db-stat"><div class="sv db-rb" id="db-pa-focus">0.0h</div><div class="sl">focus hrs</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="border-top:1px solid #1a2e1a;padding:5px 12px;display:flex;justify-content:space-between;font-size:10px;color:#1a6630">
+    <span>all data persisted locally — refresh safe</span>
+    <span id="db-uptime">uptime 0:00:00</span>
+  </div>
+</div>`;
+
+  out.appendChild(d);
+  document.getElementById('terminal').scrollTop=99999;
+
+  // ── DASHBOARD RUNTIME ──
+  const dbT0=Date.now();
+  const dbTARGETS={cal:2500,p:180,c:250,f:70};
+
+  function dbBar(pct,len){len=len||14;const f=Math.round(Math.min(100,pct)/100*len);return`<span style="color:#3ddc64">${'█'.repeat(f)}</span><span style="color:#1a2e1a">${'█'.repeat(len-f)}</span>`;}
+
+  function dbTick(){
+    const now=new Date();
+    const rawH=now.getHours(),h12=rawH%12||12,ampm=rawH>=12?'PM':'AM';
+    const ts=String(h12).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')+':'+String(now.getSeconds()).padStart(2,'0')+' '+ampm;
+    const el=document.getElementById('db-time-hdr');if(el)el.textContent=ts;
+    const de=document.getElementById('db-date-hdr');if(de)de.textContent=now.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+    const up=Math.floor((Date.now()-dbT0)/1000);
+    const upe=document.getElementById('db-uptime');if(upe)upe.textContent='uptime '+Math.floor(up/3600)+':'+String(Math.floor(up%3600/60)).padStart(2,'0')+':'+String(up%60).padStart(2,'0');
+    // clocks
+    const zones=[{n:'Louisville ',z:'America/New_York',hi:true},{n:'New York  ',z:'America/New_York'},{n:'Chicago   ',z:'America/Chicago'},{n:'London    ',z:'Europe/London'},{n:'UTC       ',z:'UTC'}];
+    const ce=document.getElementById('db-clocks');
+    if(ce)ce.innerHTML=zones.map(z=>{const t=now.toLocaleTimeString('en-US',{timeZone:z.z,hour12:true,hour:'2-digit',minute:'2-digit',second:'2-digit'});return`<div class="db-row"><span class="db-rl">${z.n}</span><span class="${z.hi?'db-ra':'db-rg'}" style="font-variant-numeric:tabular-nums">${t}</span></div>`;}).join('');
+    // market
+    const et=new Date(now.toLocaleString('en-US',{timeZone:'America/New_York'}));
+    const m=et.getHours()*60+et.getMinutes(),wd=et.getDay();
+    const wk=wd>=1&&wd<=5,pre=wk&&m>=240&&m<570,open=wk&&m>=570&&m<960;
+    const tag=document.getElementById('db-mkt-tag');
+    const info=document.getElementById('db-sess-text');
+    const bar2=document.getElementById('db-sess-bar');
+    if(tag&&info&&bar2){
+      if(open){tag.textContent='live';tag.className='db-tag db-rg';const rem=390-(m-570);const pct=Math.round((m-570)/390*100);bar2.style.width=pct+'%';bar2.style.background=(m<690?'#ffd166':'#3ddc64');info.textContent=m<690?`morning window — ${690-m}m left`:`closes in ${Math.floor(rem/60)}h ${rem%60}m`;}
+      else if(pre){tag.textContent='pre';tag.className='db-tag db-ra';const rem=570-m;info.textContent=`opens in ${Math.floor(rem/60)}h ${rem%60}m`;bar2.style.width=((m-240)/330*100)+'%';bar2.style.background='#ffd166';}
+      else{tag.textContent='closed';tag.className='db-tag db-rr';info.textContent='next: 9:30 AM ET';bar2.style.width='0%';}
+    }
+    if(!document.getElementById('dash-panel')) clearInterval(dbTickInterval);
+  }
+  const dbTickInterval=setInterval(dbTick,1000);dbTick();
+
+  // tickers
+  const tdata=[{n:'ES  ',p:'5280.25',c:'+0.62%',u:true},{n:'NQ  ',p:'18340.50',c:'+0.91%',u:true},{n:'SPY ',p:'528.14',c:'+0.55%',u:true},{n:'QQQ ',p:'447.82',c:'+0.89%',u:true},{n:'VIX ',p:'14.23',c:'-3.21%',u:false}];
+  const te=document.getElementById('db-tickers');
+  if(te)te.innerHTML=tdata.map(t=>`<div class="db-row"><span class="db-rl" style="font-weight:700">${t.n}</span><span class="db-rv">${t.p}</span><span class="${t.u?'db-rg':'db-rr'}">${t.c}</span></div>`).join('');
+
+  // weather
+  async function dbFetchWeather(){
+    const city=(document.getElementById('db-w-in')||{}).value||'Louisville';
+    const wo=document.getElementById('db-w-out');if(wo)wo.innerHTML='<span class="db-tag">loading...</span>';
+    try{
+      const g=await(await fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(city)+'&count=1')).json();
+      if(!g.results?.[0])throw new Error('not found');
+      const{latitude:lat,longitude:lon,name,admin1}=g.results[0];
+      const w=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weathercode,windspeed_10m,relativehumidity_2m,apparent_temperature,precipitation,uv_index&hourly=temperature_2m,precipitation_probability&temperature_unit=fahrenheit&windspeed_unit=mph&forecast_days=1&timezone=America/New_York`)).json();
+      const c=w.current;
+      const descs={0:'clear',1:'mostly clear',2:'partly cloudy',3:'overcast',45:'fog',51:'drizzle',61:'rain',63:'heavy rain',80:'showers',95:'thunderstorm'};
+      const now2=new Date();
+      const upcoming=w.hourly.time.map((t,i)=>({t,temp:w.hourly.temperature_2m[i],pp:w.hourly.precipitation_probability[i]})).filter(x=>new Date(x.t)>now2).slice(0,6);
+      if(wo)wo.innerHTML=
+        `<div class="db-row"><span class="db-rl">location</span><span class="db-rv">${name}${admin1?', '+admin1:''}</span></div>`+
+        `<div class="db-row"><span class="db-rl">condition</span><span class="db-rv">${descs[c.weathercode]||'variable'}</span></div>`+
+        `<div class="db-row"><span class="db-rl">temp</span><span class="db-ra" style="font-size:16px;font-weight:700">${Math.round(c.temperature_2m)}°F</span><span class="db-tag" style="font-size:10px;margin-left:6px">feels ${Math.round(c.apparent_temperature)}°</span></div>`+
+        `<div class="db-row"><span class="db-rl">wind</span><span class="db-rv">${Math.round(c.windspeed_10m)} mph</span></div>`+
+        `<div class="db-row"><span class="db-rl">humidity</span><span class="db-rv">${c.relativehumidity_2m}%</span></div>`+
+        `<div class="db-row"><span class="db-rl">uv</span><span class="db-rv">${c.uv_index}</span></div>`+
+        `<div class="db-fc">${upcoming.map(h=>{const hh2=new Date(h.t).getHours();const ap=hh2>=12?'p':'a';const hf=hh2>12?hh2-12:hh2||12;return`<div class="db-fci"><div style="color:#1a6630">${hf}${ap}</div><div style="color:#ffd166;font-weight:700">${Math.round(h.temp)}°</div><div style="color:#7dd3fc;font-size:9px">${h.pp}%</div></div>`}).join('')}</div>`;
+    }catch(e){if(wo)wo.innerHTML=`<span style="color:#ff6b6b">error: ${e.message}</span>`;}
+  }
+  window.dbFetchWeather=dbFetchWeather;
+  const dbWin=document.getElementById('db-w-in');
+  if(dbWin){dbWin.value='Louisville';dbWin.addEventListener('keydown',e=>{if(e.key==='Enter')dbFetchWeather();});}
+  dbFetchWeather();
+
+  // trading
+  function dbRenderTradeMetrics(){
+    const td=new Date().toDateString(),ws=new Date();ws.setDate(ws.getDate()-ws.getDay());
+    const tPnL=trades.filter(t=>new Date(t.time).toDateString()===td).reduce((s,t)=>s+t.pnl,0);
+    const wPnL=trades.filter(t=>new Date(t.time)>=ws).reduce((s,t)=>s+t.pnl,0);
+    const wins=trades.filter(t=>t.pnl>0).length;
+    const wr=trades.length?Math.round(wins/trades.length*100):0;
+    const peak=trades.reduce((mx,_,i)=>Math.max(mx,trades.slice(0,i+1).reduce((a,b)=>a+b.pnl,0)),0);
+    const cur=trades.reduce((s,t)=>s+t.pnl,0);const dd=Math.min(0,cur-peak);
+    const el=id=>document.getElementById(id);
+    if(el('db-t-today')){el('db-t-today').textContent='$'+tPnL.toFixed(0);el('db-t-today').style.color=tPnL>=0?'#3ddc64':'#ff6b6b';}
+    if(el('db-t-week')){el('db-t-week').textContent='$'+wPnL.toFixed(0);el('db-t-week').style.color=wPnL>=0?'#3ddc64':'#ff6b6b';}
+    if(el('db-t-wr'))el('db-t-wr').textContent=wr+'%';
+    if(el('db-t-dd')){el('db-t-dd').textContent='$'+dd.toFixed(0);el('db-t-dd').style.color=dd<0?'#ff6b6b':'#fff';}
+    dbUpdateScore();
+  }
+  function dbRenderTradeList(){
+    const tl=document.getElementById('db-trade-list');if(!tl)return;
+    const recent=[...trades].reverse().slice(0,5);
+    tl.innerHTML=recent.length?recent.map(t=>`<div class="db-logrow"><span><span class="${t.dir==='long'?'db-bdgl':'db-bdgs'}">${t.dir}</span> <span class="db-tag">${t.inst}</span></span><span style="color:${t.pnl>=0?'#3ddc64':'#ff6b6b'}">${t.pnl>=0?'+':''}$${t.pnl.toFixed(0)}</span><span class="db-ts">${new Date(t.time).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false})}</span></div>`).join(''):'<span class="db-tag" style="font-size:11px">no trades — log inst l/s pnl</span>';
+  }
+  window.dbLogTrade=function(){
+    const inst=(document.getElementById('db-ti-inst')||{}).value||'ES';
+    const dir=(document.getElementById('db-ti-dir')||{}).value||'long';
+    const pnl=parseFloat((document.getElementById('db-ti-pnl')||{}).value)||0;
+    if(!pnl)return;
+    trades.push({inst:inst.toUpperCase(),dir,pnl,time:new Date().toISOString()});S.set('trades',trades);
+    const pi=document.getElementById('db-ti-pnl');if(pi)pi.value='';
+    dbRenderTradeMetrics();dbRenderTradeList();
+  };
+  function dbBarLine(label,val,max,col){const pct=Math.abs(val)/Math.max(Math.abs(max),1)*100;return`<div class="db-row"><span class="db-rl" style="min-width:28px">${label}</span><span style="color:${col}">${dbBar(pct,12)} ${val>=0?'+':''}$${val.toFixed(0)}</span></div>`;}
+  window.dbSetTT=function(tab){
+    ['pnl','log','stats'].forEach(x=>{const p=document.getElementById('db-tp-'+x);if(p)p.style.display=x===tab?'block':'none';const b=document.getElementById('db-tt-'+x);if(b)b.className='db-btn'+(x===tab?' on':'');});
+    if(tab==='log'){
+      const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],ws=new Date();ws.setDate(ws.getDate()-ws.getDay());
+      const byDay=Array(7).fill(0);trades.forEach(t=>{const dx=new Date(t.time);if(dx>=ws)byDay[dx.getDay()]+=t.pnl;});
+      const maxV=Math.max(...byDay.map(Math.abs),1);
+      const pb=document.getElementById('db-pnl-bars');if(pb)pb.innerHTML=byDay.map((v,i)=>dbBarLine(days[i],v,maxV,v>=0?'#3ddc64':'#ff6b6b')).join('');
+    }
+    if(tab==='stats'){
+      const wins=trades.filter(t=>t.pnl>0),losses=trades.filter(t=>t.pnl<0);
+      const avgW=wins.length?wins.reduce((s,t)=>s+t.pnl,0)/wins.length:0;
+      const avgL=losses.length?Math.abs(losses.reduce((s,t)=>s+t.pnl,0)/losses.length):0;
+      const wr=trades.length?Math.round(wins.length/trades.length*100):0;
+      const peak=trades.reduce((mx,_,i)=>Math.max(mx,trades.slice(0,i+1).reduce((a,b)=>a+b.pnl,0)),0);
+      const cur=trades.reduce((s,t)=>s+t.pnl,0);const dd=Math.min(0,cur-peak);
+      const el=id=>document.getElementById(id);
+      if(el('db-t-avgw'))el('db-t-avgw').textContent='$'+avgW.toFixed(0);
+      if(el('db-t-avgl'))el('db-t-avgl').textContent='$'+avgL.toFixed(0);
+      if(el('db-t-rr'))el('db-t-rr').textContent=avgL>0?(avgW/avgL).toFixed(2):'—';
+      if(el('db-t-tot'))el('db-t-tot').textContent=trades.length;
+      const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],ws=new Date();ws.setDate(ws.getDate()-ws.getDay());
+      const byDay=Array(7).fill(0);trades.forEach(t=>{const dx=new Date(t.time);if(dx>=ws)byDay[dx.getDay()]+=t.pnl;});
+      const maxV=Math.max(...byDay.map(Math.abs),1);
+      const db2=document.getElementById('db-dow-bars');if(db2)db2.innerHTML=byDay.map((v,i)=>dbBarLine(days[i],v,maxV,v>=0?'#3ddc64':'#ff6b6b')).join('');
+      const instMap={};trades.forEach(t=>{instMap[t.inst]=(instMap[t.inst]||0)+1;});
+      const is=document.getElementById('db-inst-split');if(is)is.innerHTML=Object.entries(instMap).map(([k,v])=>`<div class="db-stat" style="min-width:45px;text-align:center"><div class="sv db-rb">${v}</div><div class="sl">${k}</div></div>`).join('');
+    }
+  };
+  dbRenderTradeMetrics();dbRenderTradeList();
+
+  // goals
+  function dbRenderGoals(){
+    const done=goals.filter(g=>g.d).length;
+    const gp=document.getElementById('db-goals-prog');if(gp)gp.textContent=done+'/'+goals.length;
+    const cats=[...new Set(goals.map(g=>g.c))];
+    const gl=document.getElementById('db-goals-list');if(!gl)return;
+    gl.innerHTML=cats.map(cat=>`<div style="font-size:10px;color:#1a6630;margin:4px 0 2px">${cat}</div>${goals.filter(g=>g.c===cat).map(g=>{const gi=goals.indexOf(g);return`<div class="db-goal${g.d?' done':''}" onclick="dbToggleGoal(${gi})"><input type="checkbox"${g.d?' checked':''} onchange="dbToggleGoal(${gi})" /><span>${g.t}</span></div>`;}).join('')}`).join('');
+    dbUpdateScore();
+  }
+  window.dbToggleGoal=function(i){goals[i].d=!goals[i].d;S.set('goals',goals);dbRenderGoals();};
+  window.dbAddGoal=function(){const ni=document.getElementById('db-new-goal');if(!ni||!ni.value.trim())return;goals.push({t:ni.value.trim(),c:'other',d:false});S.set('goals',goals);dbRenderGoals();ni.value='';};
+  dbRenderGoals();
+
+  // macros
+  function dbRenderMacros(){
+    const ce=document.getElementById('db-cal-hdr');if(ce)ce.textContent=macros.cal+' / '+dbTARGETS.cal+' kcal';
+    const rows=[{l:'calories',v:macros.cal,t:dbTARGETS.cal,col:'#ffd166'},{l:'protein ',v:macros.p,t:dbTARGETS.p,col:'#7dd3fc'},{l:'carbs   ',v:macros.c,t:dbTARGETS.c,col:'#3ddc64'},{l:'fat     ',v:macros.f,t:dbTARGETS.f,col:'#888'}];
+    const mb=document.getElementById('db-macro-bars');
+    if(mb)mb.innerHTML=rows.map(r=>`<div class="db-brow"><span class="db-blbl">${r.l}</span><div class="db-btrack"><div class="db-bar-fill" style="width:${Math.min(100,Math.round(r.v/r.t*100))}%;background:${r.col}"></div></div><span class="db-bval" style="color:${r.col}">${r.v}/${r.t}</span></div>`).join('');
+    const today=new Date().toDateString();let hist=S.get('calHist')||{};hist[today]=macros.cal;S.set('calHist',hist);
+    const calDays=[],calVals=[];for(let i=6;i>=0;i--){const d2=new Date();d2.setDate(d2.getDate()-i);calDays.push(d2.toLocaleDateString('en-US',{weekday:'short'}));calVals.push(hist[d2.toDateString()]||0);}
+    const maxC=Math.max(...calVals,1);
+    const cb=document.getElementById('db-cal-bars');
+    if(cb)cb.innerHTML=calVals.map((v,i)=>`<div class="db-row"><span class="db-rl">${calDays[i]}</span><span class="db-ra">${dbBar(v/maxC*100,12)} ${v}</span></div>`).join('');
+    dbUpdateScore();
+  }
+  window.dbLogMacro=function(){
+    macros.cal+=parseInt((document.getElementById('db-m-cal')||{}).value)||0;
+    macros.p+=parseInt((document.getElementById('db-m-p')||{}).value)||0;
+    macros.c+=parseInt((document.getElementById('db-m-c')||{}).value)||0;
+    macros.f+=parseInt((document.getElementById('db-m-f')||{}).value)||0;
+    S.set('macros',macros);dbRenderMacros();
+    ['db-m-cal','db-m-p','db-m-c','db-m-f'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  };
+  dbRenderMacros();
+
+  // gym
+  function dbRenderGymToday(){
+    const tLog=gymLog.filter(e=>new Date(e.time).toDateString()===new Date().toDateString());
+    const gt=document.getElementById('db-gym-today');
+    if(gt)gt.innerHTML=tLog.length?tLog.map(e=>`<div class="db-logrow"><span>${e.ex}</span><span class="db-rv">${e.sets}×${e.reps}${e.wt?' @ '+e.wt+'lbs':''}</span></div>`).join(''):'<span class="db-tag" style="font-size:11px">no exercises today</span>';
+  }
+  function dbRenderGymBars(){
+    const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],ws=new Date();ws.setDate(ws.getDate()-ws.getDay());
+    const byDay=Array(7).fill(0);gymLog.forEach(e=>{const dx=new Date(e.time);if(dx>=ws)byDay[dx.getDay()]+=e.sets*e.reps*(e.wt||1);});
+    const maxV=Math.max(...byDay,1);
+    const gb=document.getElementById('db-gym-bars');
+    if(gb)gb.innerHTML=byDay.map((v,i)=>`<div class="db-row"><span class="db-rl">${days[i]}</span><span class="db-rb">${dbBar(v/maxV*100,12)} ${v}</span></div>`).join('');
+    let streak=0,dd2=new Date();while(gymHeat[dd2.toDateString()]){streak++;dd2.setDate(dd2.getDate()-1);}
+    const se=document.getElementById('db-streak');if(se)se.textContent='streak '+streak;
+  }
+  window.dbLogEx=function(){
+    const ex=(document.getElementById('db-g-ex')||{}).value;
+    const sets=parseInt((document.getElementById('db-g-sets')||{}).value);
+    const reps=parseInt((document.getElementById('db-g-reps')||{}).value);
+    const wt=parseInt((document.getElementById('db-g-wt')||{}).value)||0;
+    if(!ex||!sets||!reps)return;
+    gymLog.push({ex,sets,reps,wt,time:new Date().toISOString()});S.set('gymLog',gymLog);
+    const k=new Date().toDateString();gymHeat[k]=(gymHeat[k]||0)+sets;S.set('gymHeat',gymHeat);
+    dbRenderGymToday();dbRenderGymBars();dbUpdateScore();
+    ['db-g-ex','db-g-sets','db-g-reps','db-g-wt'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  };
+  window.dbSetGT=function(tab){
+    document.getElementById('db-gp-log').style.display=tab==='log'?'block':'none';
+    document.getElementById('db-gp-heat').style.display=tab==='heat'?'block':'none';
+    document.getElementById('db-gt-log').className='db-btn'+(tab==='log'?' on':'');
+    document.getElementById('db-gt-heat').className='db-btn'+(tab==='heat'?' on':'');
+    if(tab==='heat'){
+      let cells='';for(let i=27;i>=0;i--){const day=new Date();day.setDate(day.getDate()-i);const k=day.toDateString();const v=gymHeat[k]||0;const bg=v===0?'#111a12':v<8?'#14532d':v<16?'#16a34a':'#4ade80';cells+=`<div class="db-hmc" style="background:${bg};border:1px solid #0d1117" title="${day.toLocaleDateString()}: ${v}"></div>`;}
+      const gh=document.getElementById('db-gym-heat');if(gh)gh.innerHTML=cells;
+    }
+  };
+  dbRenderGymToday();dbRenderGymBars();
+
+  // pomodoro
+  let dbPomoSec=pomoSec,dbPomoRem=pomoRem,dbPomoRun=false,dbPomoInt=null;
+  function dbUpdatePomoDisplay(){
+    const m=Math.floor(dbPomoRem/60),s=dbPomoRem%60;
+    const pd=document.getElementById('db-pomo-display');if(pd)pd.textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+    const pf=document.getElementById('db-pomo-fill');if(pf)pf.style.width=((1-dbPomoRem/dbPomoSec)*100)+'%';
+  }
+  window.dbUpdatePomoTime=function(){const v=parseInt((document.getElementById('db-pomo-dur')||{}).value)||25;dbPomoSec=v*60;dbPomoRem=v*60;dbUpdatePomoDisplay();};
+  window.dbTogglePomo=function(){
+    if(dbPomoRun){clearInterval(dbPomoInt);dbPomoRun=false;const b=document.getElementById('db-pomo-btn');if(b)b.textContent='resume';}
+    else{dbPomoRun=true;const b=document.getElementById('db-pomo-btn');if(b)b.textContent='pause';
+    dbPomoInt=setInterval(()=>{dbPomoRem--;dbUpdatePomoDisplay();if(dbPomoRem<=0){clearInterval(dbPomoInt);dbPomoRun=false;pomoSessions++;S.set('pomoSessions',pomoSessions);const ph=document.getElementById('db-pomo-hdr');if(ph)ph.textContent=pomoSessions+' sessions';const pm=document.getElementById('db-pomo-mode');if(pm)pm.textContent='complete';const b2=document.getElementById('db-pomo-btn');if(b2)b2.textContent='start';dbPomoRem=dbPomoSec;dbUpdateScore();}},1000);}
+  };
+  window.dbResetPomo=function(){clearInterval(dbPomoInt);dbPomoRun=false;const v=parseInt((document.getElementById('db-pomo-dur')||{}).value)||25;dbPomoSec=v*60;dbPomoRem=v*60;dbUpdatePomoDisplay();const b=document.getElementById('db-pomo-btn');if(b)b.textContent='start';};
+  dbUpdatePomoDisplay();
+  const phe=document.getElementById('db-pomo-hdr');if(phe)phe.textContent=pomoSessions+' sessions';
+
+  // project time
+  function dbRenderProj(){
+    const maxP=Math.max(...Object.values(projTime),0.1);
+    const pb=document.getElementById('db-proj-bars');
+    if(pb)pb.innerHTML=Object.entries(projTime).filter(([,v])=>v>0).map(([k,v])=>`<div class="db-proj"><span class="db-proj-n">${k}</span><div class="db-proj-b"><div class="db-proj-bfill" style="width:${Math.round(v/maxP*100)}%"></div></div><span class="db-proj-v">${v}h</span></div>`).join('')||'<span class="db-tag" style="font-size:11px">no time logged</span>';
+  }
+  window.dbLogProj=function(){
+    const p=(document.getElementById('db-proj-sel')||{}).value;
+    const h=parseFloat((document.getElementById('db-proj-hrs')||{}).value)||0;
+    if(!h)return;projTime[p]=(projTime[p]||0)+h;S.set('projTime',projTime);dbRenderProj();
+    const pi=document.getElementById('db-proj-hrs');if(pi)pi.value='';
+  };
+  dbRenderProj();
+
+  // youtube
+  window.dbYtSearch=function(){
+    const q=(document.getElementById('db-yt-in')||{}).value;if(!q)return;
+    const hint=document.getElementById('db-yt-hint');if(hint)hint.style.display='none';
+    const ids=['dQw4w9WgXcQ','jNQXAC9IVRw','9bZkp7q19f0','kJQP7kiw5Fk'];
+    const titles=[`"${q}" result 1`,`"${q}" result 2`,`"${q}" result 3`,`"${q}" result 4`];
+    const yr=document.getElementById('db-yt-results');
+    if(yr)yr.innerHTML=ids.map((id,i)=>`<div class="db-yt-card" onclick="dbPlayYt('${id}')"><img src="https://img.youtube.com/vi/${id}/mqdefault.jpg" loading="lazy"/><div class="db-yt-title">${titles[i]}</div></div>`).join('')+`<div style="grid-column:1/-1;padding:4px 0;font-size:10px;color:#1a6630"><a href="https://youtube.com/results?search_query=${encodeURIComponent(q)}" style="color:#1a6630">open full results on youtube.com →</a></div>`;
+  };
+  window.dbPlayYt=function(id){
+    const pi=document.getElementById('db-yt-player');if(pi)pi.style.display='block';
+    const fi=document.getElementById('db-yt-iframe');if(fi)fi.src='https://www.youtube.com/embed/'+id+'?autoplay=1';
+    const cb=document.getElementById('db-yt-close');if(cb)cb.style.display='block';
+  };
+  window.dbCloseYt=function(){
+    const pi=document.getElementById('db-yt-player');if(pi)pi.style.display='none';
+    const fi=document.getElementById('db-yt-iframe');if(fi)fi.src='';
+    const cb=document.getElementById('db-yt-close');if(cb)cb.style.display='none';
+  };
+
+  // notes
+  const dbnta=document.getElementById('db-notes-ta');
+  if(dbnta){dbnta.value=S.get('notes')||'';dbnta.addEventListener('input',e=>{S.set('notes',e.target.value);const ts=document.getElementById('db-notes-ts');if(ts)ts.textContent='saved '+new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false});});}
+  window.dbClearNotes=function(){S.set('notes','');const ta=document.getElementById('db-notes-ta');if(ta)ta.value='';};
+
+  // score
+  function dbUpdateScore(){
+    const gs=goals.length?(goals.filter(g=>g.d).length/goals.length)*30:0;
+    const ms=Math.min(20,(macros.p/dbTARGETS.p)*10+(macros.cal>100?10:0));
+    const gym2=gymLog.some(e=>new Date(e.time).toDateString()===new Date().toDateString())?20:0;
+    const ps=Math.min(20,pomoSessions*5);
+    const ts2=trades.some(t=>new Date(t.time).toDateString()===new Date().toDateString())?10:0;
+    const score=Math.round(gs+ms+gym2+ps+ts2);
+    const sn=document.getElementById('db-score-num');if(sn)sn.textContent=String(score).padStart(2,'0');
+    const sf=document.getElementById('db-score-fill');if(sf)sf.style.width=score+'%';
+    const sp=document.getElementById('db-score-pct');if(sp)sp.textContent=score+'%';
+    const labels=['initializing','getting started','on track','performing well','peak'];
+    const sl=document.getElementById('db-score-lbl');if(sl)sl.textContent=labels[Math.min(4,Math.floor(score/20))];
+    const sh=document.getElementById('db-score-hdr');if(sh)sh.textContent='score '+score;
+    const pg=document.getElementById('db-pa-goals');if(pg)pg.textContent=Math.round(goals.length?goals.filter(g=>g.d).length/goals.length*100:0)+'%';
+    const pf2=document.getElementById('db-pa-focus');if(pf2)pf2.textContent=((pomoSessions*(parseInt((document.getElementById('db-pomo-dur')||{}).value)||25))/60).toFixed(1)+'h';
+  }
+  dbUpdateScore();
 }
 
 function cmdLs(){
-  ['weather','markets','clocks','trading','goals','gym','macros','focus','youtube','notes','score'].forEach(m=>append(`  <span style="color:var(--gd)">/${m}</span>`));
+  ['weather','markets','clocks','trading','goals','gym','macros','focus','youtube','notes','score','dashboard'].forEach(m=>append(`  <span style="color:var(--gd)">/${m}</span>`));
 }
 
 function cmdWhoami(){
