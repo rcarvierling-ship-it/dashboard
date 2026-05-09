@@ -94,7 +94,7 @@ let liveWeather=null;
 // ─── BIT-FONT RENDERER ───────────────────────────────────────────────────────
 const canvas=document.getElementById('splash-canvas');
 const ctx=canvas.getContext('2d');
-const CELL=8,GAP=2,STEP=CELL+GAP;
+const CELL=8,GAP=5,STEP=CELL+GAP;
 const COL_ON='#3ddc64',COL_DIM='#0d3318';
 
 const GLYPHS={
@@ -147,13 +147,16 @@ setInterval(()=>{Object.keys(bitMap).forEach(k=>{if(Math.random()<0.07)bitMap[k]
 function drawSplash(){
   if(!splashActive)return;
   const now=new Date();
-  const hh=String(now.getHours()).padStart(2,'0');
+  const rawH=now.getHours();
+  const h12=rawH%12||12;
+  const ampm=rawH>=12?'PM':'AM';
+  const hh=String(h12).padStart(2,'0');
   const mm=String(now.getMinutes()).padStart(2,'0');
   const ss=String(now.getSeconds()).padStart(2,'0');
-  const timeStr=hh+':'+mm+':'+ss;
+  const timeStr=hh+':'+mm+':'+ss+' '+ampm;
   let weatherStr='';
   if(liveWeather){
-    weatherStr=' ~ '+liveWeather.temp+'F - '+liveWeather.cond;
+    weatherStr='   '+liveWeather.temp+'F - '+liveWeather.cond;
   }
   const totalH=7*STEP+8;
   const dpr=window.devicePixelRatio||1;
@@ -187,7 +190,7 @@ function drawSplash(){
 
   let cx=8;
   cx=drawString(timeStr,cx,COL_ON,COL_DIM);
-  if(weatherStr) drawString(weatherStr,cx+STEP*2,'#ffd166','#2a2000');
+  if(weatherStr) drawString(weatherStr,cx,'#ffd166','#2a2000');
 
   const et=new Date(now.toLocaleString('en-US',{timeZone:'America/New_York'}));
   const m=et.getHours()*60+et.getMinutes(),wd=et.getDay();
